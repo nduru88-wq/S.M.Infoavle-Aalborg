@@ -1304,10 +1304,13 @@ function visPersonale() {
 
       statusFarve = "red";
 
-      /* Sanne skal ved sygdom kun markeres med rød ring – uden teksten "Syg" */
-      if (person === "Sanne" && fravaer.aktivitet === "Syg") {
-        label = "";
-      }
+      /* Særlige fraværsregler – rød ring uden tekst */
+if (
+  (person === "Sanne" && fravaer.aktivitet === "Syg") ||
+  (person === "Dennis" && fravaer.aktivitet === "Fri")
+) {
+  label = "";
+}
     } else if (aktivStatus) {
       label = aktivStatus.aktivitet;
 
