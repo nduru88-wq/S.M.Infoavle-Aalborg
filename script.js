@@ -982,7 +982,7 @@ function visUge() {
 
     var dagens = aktiviteterGlobal
       .filter(function(a) {
-  return aktivitetSkalVisesPaaDato(a, dato);
+  return aktivitetSkalVisesPaaDato(a, dato) && !erSkjultDennisFri(a);
 })
       
       .sort(function(a, b) {
@@ -1259,6 +1259,114 @@ function lavEventNote(a) {
 
 /***** PERSONALE *****/
 
+// Skjul kun Dennis' egne fridage; fælles registreringer bevares på dagsplanen.
+function erSkjultDennisFri(a) {
+  return a.aktivitet === "Fri" &&
+    String(a.person || "").trim().toLowerCase() === "dennis" &&
+    (!a.person2 || a.person2 === "Ingen");
+}
+
+function aabnDennisFriMenu(forskydning) {
+  forskydning = typeof forskydning === "number" ? forskydning : 0;
+  var eksisterende = $("dennisFriMenu");
+  if (eksisterende) eksisterende.remove();
+  var dialog = document.createElement("dialog");
+  dialog.id = "dennisFriMenu";
+  dialog.style.cssText = "width:min(440px,90vw);max-height:80vh;overflow:auto;border:1px solid #ccc;border-radius:14px;padding:20px;background:white;color:#222;box-shadow:0 8px 35px #0005;";
+  var titel = document.createElement("h2");
+  titel.textContent = "Dennis – fridage";
+  dialog.appendChild(titel);
+  var start = nulstilTid(new Date(hentAktuelDato()));
+  if (mobilVisning) start.setDate(start.getDate() + mobilDagOffset);
+  else start = hentMandag();
+  start.setDate(start.getDate() + forskydning);
+  var antal = 14;
+  var fundet = false;
+  function knap(tekst, farve, handling) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = tekst;
+    b.style.cssText = "padding:9px 14px;border:0;border-radius:7px;color:white;cursor:pointer;background:" + farve;
+    b.addEventListener("click", handling);
+    return b;
+  }
+  var nav = document.createElement("div");
+  nav.style.cssText = "display:flex;gap:8px;justify-content:space-between;";
+  nav.appendChild(knap("← 14 dage", "#555", function() { dialog.close(); aabnDennisFriMenu(forskydning - 14); }));
+  nav.appendChild(knap("14 dage →", "#555", function() { dialog.close(); aabnDennisFriMenu(forskydning + 14); }));
+  dialog.appendChild(nav);
+  for (var i = 0; i < antal; i++) {
+    var dato = new Date(start);
+    dato.setDate(start.getDate() + i);
+    aktiviteterGlobal.filter(function(a) {
+      return erSkjultDennisFri(a) && aktivitetSkalVisesPaaDato(a, dato);
+    }).forEach(function(a) {
+      fundet = true;
+      var datoTekst = formatDatoInput(dato);
+      var linje = document.createElement("div");
+      linje.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #ddd;";
+      var navn = document.createElement("span");
+      navn.style.flex = "1";
+      navn.textContent = formatDatoVisning(dato);
+      linje.appendChild(navn);
+      linje.appendChild(knap("Ret", "#0069a6", function(e) {
+        aabnRedigerSide(a.id, datoTekst, e.currentTarget);
+      }));
+      linje.appendChild(knap("Slet", "#c62828", function(e) {
+        var g = String(a.gentagelse || "ingen").toLowerCase();
+        var gentaget = !!a.parentId || ["dagligt", "ugentligt", "14dage"].indexOf(g) !== -1;
+        var valg = document.createElement("div");
+        valg.style.cssText = "display:grid;gap:8px;width:100%;padding:8px 0;";
+        if (linje.querySelector(".dennis-slettevalg")) return;
+        valg.className = "dennis-slettevalg";
+        function handling(tekst, action, id) {
+          valg.appendChild(knap(tekst, "#c62828", function() {
+            if (!confirm(tekst + "?")) return;
+            dialog.querySelectorAll("button").forEach(function(b) { b.disabled = true; });
+            var callback = "smDennisSlet_" + Date.now();
+            var script = document.createElement("script");
+            function afslut(fejl) {
+              delete window[callback]; script.remove();
+              if (fejl) {
+                alert(fejl);
+                dialog.querySelectorAll("button").forEach(function(b) { b.disabled = false; });
+              } else {
+                dialog.close(); hentOgVisAktiviteter();
+              }
+            }
+            window[callback] = function(data) {
+              afslut(data === true || (data && data.ok === true) ? "" : (data && data.message || "Kunne ikke slette aktiviteten."));
+            };
+            script.onerror = function() { afslut("Kunne ikke kontakte Apps Script."); };
+            script.src = "https://script.google.com/macros/s/AKfycbySJ7n3fUmVg4dtVDKxhfYsIhh8S5REFfCeoT9F1H8g5fY0PSGBEtx4Y95vF_8Htxrh/exec" +
+              "?action=" + action + "&id=" + encodeURIComponent(id) + "&dato=" + encodeURIComponent(datoTekst) + "&token=" + encodeURIComponent(hentAdminTokenFraBrowser()) + "&callback=" + callback;
+            document.body.appendChild(script);
+          }));
+        }
+        handling("Slet kun " + datoTekst, gentaget ? "sletForekomst" : "sletAktivitet", a.id);
+        if (gentaget) {
+          handling("Slet denne og fremtidige fridage", "stopGentagelseFra", a.id);
+          handling("Slet hele gentagelsen", "sletHeleGentagelsen", a.parentId || a.id);
+        }
+        valg.appendChild(knap("Annuller", "#555", function() { valg.remove(); }));
+        linje.appendChild(valg);
+      }));
+      dialog.appendChild(linje);
+    });
+  }
+  if (!fundet) {
+    var tom = document.createElement("p");
+    tom.textContent = "Ingen registrerede fridage i de viste 14 dage.";
+    dialog.appendChild(tom);
+  }
+  var luk = knap("Luk", "#555", function() { dialog.close(); });
+  luk.style.marginTop = "16px";
+  dialog.appendChild(luk);
+  dialog.addEventListener("close", function() { dialog.remove(); });
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}
+
 function visPersonale() {
   var staff = $("staff");
   if (!staff) return;
@@ -1344,6 +1452,21 @@ if (
         "<div class='away-label'>" + escapeHtml(label) + "</div>" +
       "</div>";
 
+    if (person === "Dennis") {
+      var billede = div.querySelector(".person-img-wrap");
+      billede.style.cursor = "pointer";
+      billede.setAttribute("role", "button");
+      billede.setAttribute("tabindex", "0");
+      billede.setAttribute("aria-label", "Administrer Dennis' fridage");
+      billede.title = "Ret eller slet Dennis' fridage";
+      billede.addEventListener("click", aabnDennisFriMenu);
+      billede.addEventListener("keydown", function(e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          aabnDennisFriMenu();
+        }
+      });
+    }
     return div;
   }
 
@@ -1550,6 +1673,8 @@ function sletAktivitetFraTavle(id, knap) {
       }
 
       // Lad animationen stå, indtil tavlen bliver hentet igen.
+      var dennisMenu = $("dennisFriMenu");
+      if (dennisMenu && knap && dennisMenu.contains(knap)) dennisMenu.close();
       hentOgVisAktiviteter();
     } finally {
       delete window[callbackName];
@@ -1746,16 +1871,16 @@ function gaaTilTavle() {
   window.open(url.toString(), "_blank");
 }
 
-function aabnRedigerSide(id, visningsDato) {
+function aabnRedigerSide(id, visningsDato, knap) {
   if (!id) {
     alert("Mangler ID på aktiviteten.");
     return;
   }
 
   // Giv øjeblikkelig feedback, mens en evt. særforekomst oprettes/hentes.
-  var trykketRetKnap = null;
+  var trykketRetKnap = knap || null;
   try {
-    trykketRetKnap = event && event.currentTarget ? event.currentTarget : null;
+    if (!trykketRetKnap) trykketRetKnap = event && event.currentTarget ? event.currentTarget : null;
   } catch (e) {}
 
   if (trykketRetKnap) {
@@ -2076,7 +2201,7 @@ function visMiniNaesteUge() {
 
     var dagens = aktiviteterGlobal
       .filter(function(a) {
-        return aktivitetSkalVisesPaaDato(a, dato);
+        return aktivitetSkalVisesPaaDato(a, dato) && !erSkjultDennisFri(a);
       })
       .sort(function(a, b) {
         function erFoedselsdag(x) {
