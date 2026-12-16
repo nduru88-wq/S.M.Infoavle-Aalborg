@@ -55,7 +55,7 @@ var AKTIVITETS_INFO = {
   "Arbejder hjemme": { ikon: "🏠", klasse: "hjemme" },
   "Besøg": { ikon: "🤝", klasse: "besoeg" },
   "Faglig sparring": { ikon: "💬", klasse: "sparring" },
-  "Ferie": { ikon: "🌴", klasse: "ferie" },
+    "Ferie": { ikon: `<svg viewBox="0 0 100 100" style="width:1em;height:1em;vertical-align:middle;"><g stroke="#EBA51B" stroke-width="6" stroke-linecap="round"><path d="M50 5V17 M50 83V95 M5 50H17 M83 50H95 M18 18L27 27 M73 73L82 82 M18 82L27 73 M73 27L82 18"/></g><circle cx="50" cy="50" r="27" fill="#FFD34D" stroke="#EBA51B" stroke-width="2"/><path d="M26 40H74 M44 44Q50 40 56 44" stroke="#222" stroke-width="3" fill="none"/><rect x="28" y="39" width="19" height="15" rx="5" fill="#222"/><rect x="53" y="39" width="19" height="15" rx="5" fill="#222"/><path d="M40 60Q50 73 60 60" stroke="#8A501C" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M32 43H38 M57 43H63" stroke="#888" stroke-width="2" stroke-linecap="round"/></svg>`, klasse: "ferie" },
   "Friday Minds": { ikon: "🎉", klasse: "friday" },
   "Fri": { ikon: "☀️", klasse: "fri" },
   "Fællespause": { ikon: "☕", klasse: "pause" },
