@@ -2394,7 +2394,7 @@ function fortolkVejr(kode, nedbor, vind) {
 
 /* ===== MIDLERTIDIG EFTERLYSNING: TABT NØGLE ===== */
 (function () {
-  var VIS_TABT_NOEGLE = true; // Skift til false, når nøglen er fundet af ejeren.
+  var VIS_TABT_NOEGLE = false; // Skift til false, når nøglen er fundet af ejeren.
   window.addEventListener("load", function () {
     if (!VIS_TABT_NOEGLE || !document.getElementById("week") || mobilVisning) return;
     var kort = document.createElement("div");
